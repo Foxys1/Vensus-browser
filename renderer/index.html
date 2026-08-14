@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';"
+  />
+  <title>Vensus</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-dark">
+  <div id="app">
+    <div id="topbar">
+      <div id="tabs"></div>
+      <button id="newTab" class="icon-button" title="Новая вкладка (Ctrl+T)">+</button>
+    </div>
+
+    <div id="toolbar">
+      <button id="back" class="nav-button" title="Назад">
+        <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+      </button>
+      <button id="forward" class="nav-button" title="Вперёд">
+        <svg viewBox="0 0 24 24"><path d="M4 13h12.17l-5.59 5.59L12 20l8-8-8-8-1.41 1.41L16.17 11H4v2z"/></svg>
+      </button>
+      <button id="reload" class="nav-button" title="Обновить">
+        <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      </button>
+      <button id="home" class="nav-button" title="Домой">
+        <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      </button>
+
+      <input
+        id="url"
+        type="text"
+        placeholder="Введите адрес или поисковый запрос"
+        spellcheck="false"
+        autocomplete="off"
+      />
+
+      <button id="star" class="nav-button" title="Добавить в закладки (Ctrl+D)">
+        <svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+      </button>
+      <button id="downloadsButton" class="nav-button" title="Загрузки">
+        <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>
+        <span id="downloadsBadge" class="hidden"></span>
+      </button>
+      <button id="privateTab" class="nav-button" title="Приватная вкладка">
+        <svg viewBox="0 0 24 24"><circle cx="7" cy="15" r="3"/><circle cx="17" cy="15" r="3"/><path d="M10 15h4M4 15l2-7h12l2 7"/></svg>
+      </button>
+      <button id="menuButton" class="nav-button" title="Меню">
+        <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+      </button>
+    </div>
+
+    <div id="bookmarksBar" class="hidden"></div>
+
+    <div id="menu" class="hidden">
+      <button id="menuNewTab">Новая вкладка</button>
+      <button id="menuNewPrivate">Приватная вкладка</button>
+      <button id="menuHistory">История (Ctrl+H)</button>
+      <button id="menuDownloads">Загрузки</button>
+      <button id="menuSettings">Настройки</button>
+      <button id="menuRestart">Перезапустить браузер</button>
+    </div>
+
+    <div id="downloadsPanel" class="hidden">
+      <div class="downloads-header">
+        <span>Загрузки</span>
+        <div class="downloads-actions">
+          <button id="downloadsOpenFolder" class="icon-button" title="Открыть папку загрузок">
+            <svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+          </button>
+          <button id="downloadsClear" class="icon-button" title="Очистить список">
+            <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+          </button>
+          <button id="downloadsClose" class="icon-button" title="Закрыть">×</button>
+        </div>
+      </div>
+      <div id="downloadsList"></div>
+    </div>
+
+    <div id="webviews">
+      <div id="findBar" class="hidden">
+        <input id="findInput" type="text" placeholder="Найти на странице" autocomplete="off" spellcheck="false" />
+        <span id="findCount"></span>
+        <button id="findPrev" class="icon-button" title="Предыдущее">↑</button>
+        <button id="findNext" class="icon-button" title="Следующее">↓</button>
+        <button id="findClose" class="icon-button" title="Закрыть">×</button>
+      </div>
+      <div id="newtab">
+        <div class="newtab-content">
+          <div class="newtab-logo">Vensus</div>
+          <div class="newtab-search">
+            <input
+              id="newtabSearch"
+              type="text"
+              placeholder="Поиск или адрес сайта"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <div id="newtabShortcuts" class="newtab-shortcuts"></div>
+          <p class="newtab-hint">
+            Ваша личная стартовая страница. Поиск использует систему из настроек.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="settingsOverlay" class="hidden">
+    <div id="settingsPanel">
+      <div class="settings-header">
+        <h2>Настройки</h2>
+        <button id="closeSettings" class="icon-button" title="Закрыть">×</button>
+      </div>
+
+      <div class="settings-layout">
+        <nav id="settingsNav">
+          <button data-section="secAppearance" class="active">Внешний вид</button>
+          <button data-section="secSearch">Поиск</button>
+          <button data-section="secPrivacy">Приватность</button>
+          <button data-section="secToolbar">Панель инструментов</button>
+          <button data-section="secPerf">Оптимизация</button>
+        </nav>
+
+        <div class="settings-content">
+          <section id="secAppearance">
+            <h3>Внешний вид</h3>
+            <label>
+              Тема
+              <select id="themeSelect">
+                <option value="dark">Тёмная</option>
+                <option value="light">Светлая</option>
+                <option value="oled">Чёрная (OLED)</option>
+                <option value="ocean">Океан</option>
+                <option value="sunset">Закат</option>
+              </select>
+            </label>
+            <label>
+              Плавность анимаций
+              <select id="animSpeed">
+                <option value="1">x1</option>
+                <option value="2">x2</option>
+                <option value="3">x3</option>
+                <option value="4">x4</option>
+              </select>
+            </label>
+          </section>
+
+          <section id="secSearch" class="hidden">
+            <h3>Поиск</h3>
+            <label>
+              Поисковая система
+              <select id="searchEngineSelect">
+                <option value="duckduckgo">DuckDuckGo</option>
+                <option value="google">Google</option>
+                <option value="bing">Bing</option>
+                <option value="startpage">Startpage</option>
+              </select>
+            </label>
+          </section>
+
+          <section id="secPrivacy" class="hidden">
+            <h3>Приватность и безопасность</h3>
+            <label class="checkbox"><input id="saveHistory" type="checkbox" /> Сохранять историю</label>
+            <label class="checkbox"><input id="doNotTrack" type="checkbox" /> Отправлять Do Not Track</label>
+            <label class="checkbox"><input id="blockTrackers" type="checkbox" /> Блокировать трекеры</label>
+            <label class="checkbox"><input id="blockThirdPartyCookies" type="checkbox" /> Блокировать сторонние cookie</label>
+            <label>
+              DNS-over-HTTPS
+              <select id="dnsSelect">
+                <option value="off">Системный DNS</option>
+                <option value="cloudflare">Cloudflare</option>
+                <option value="google">Google</option>
+                <option value="quad9">Quad9</option>
+                <option value="adguard">AdGuard</option>
+                <option value="xbox">Xbox DNS (xbox-dns.ru)</option>
+                <option value="custom">Свой DNS…</option>
+              </select>
+            </label>
+            <label id="customDnsRow" class="hidden">
+              Адрес своего DNS
+              <input id="customDns" type="text" placeholder="https://dns.example/dns-query" />
+            </label>
+            <label>
+              Разрешения сайтов
+              <select id="permissionsSelect">
+                <option value="ask">Спрашивать</option>
+                <option value="deny">Блокировать всё</option>
+              </select>
+            </label>
+            <div class="button-row">
+              <button id="clearCache">Кэш</button>
+              <button id="clearCookies">Cookie</button>
+              <button id="clearStorage">Данные сайтов</button>
+              <button id="clearHistory">Историю</button>
+            </div>
+          </section>
+
+          <section id="secToolbar" class="hidden">
+            <h3>Панель инструментов</h3>
+            <label class="checkbox"><input id="toolbarHome" type="checkbox" /> Кнопка «Домой»</label>
+            <label class="checkbox"><input id="toolbarStar" type="checkbox" /> Звёздочка закладок</label>
+            <label class="checkbox"><input id="toolbarDownloads" type="checkbox" /> Кнопка загрузок</label>
+            <label class="checkbox"><input id="toolbarPrivate" type="checkbox" /> Кнопка приватной вкладки</label>
+          </section>
+
+          <section id="secPerf" class="hidden">
+            <h3>Оптимизация и память</h3>
+            <label class="checkbox"><input id="sleepEnabled" type="checkbox" /> Усыплять неактивные вкладки (экономия RAM)</label>
+            <label>
+              Усыплять через
+              <select id="sleepTimeout">
+                <option value="30">30 секунд</option>
+                <option value="60">1 минуту</option>
+                <option value="300">5 минут</option>
+                <option value="600">10 минут</option>
+                <option value="1800">30 минут</option>
+              </select>
+            </label>
+            <label class="checkbox"><input id="backgroundThrottling" type="checkbox" /> Ограничивать фоновые вкладки (перезапуск)</label>
+            <label class="checkbox"><input id="hardwareAcceleration" type="checkbox" /> Аппаратное ускорение (перезапуск)</label>
+            <label class="checkbox"><input id="autoplayBlocked" type="checkbox" /> Блокировать автовоспроизведение медиа (перезапуск)</label>
+            <label class="checkbox"><input id="clearCacheOnExit" type="checkbox" /> Очищать кэш при выходе из браузера</label>
+                        <label class="checkbox"><input id="restoreSession" type="checkbox" /> Восстанавливать вкладки после перезапуска</label>
+            <button id="clearMemory">Очистить память / кэш сейчас</button>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="historyOverlay" class="hidden">
+    <div id="historyPanel">
+      <div class="settings-header">
+        <h2>История</h2>
+        <button id="closeHistory" class="icon-button" title="Закрыть">×</button>
+      </div>
+      <div class="history-toolbar">
+        <input
+          id="historySearch"
+          type="text"
+          placeholder="Поиск по истории"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="clearHistoryAll">Очистить всё</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
