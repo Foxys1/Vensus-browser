@@ -1,8 +1,8 @@
-const { app, BrowserWindow, ipcMain, session, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, session, dialog, shell, Menu, MenuItem, clipboard } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
-console.log('Ultra Browser: main v0.9');
+console.log('Vensus: main v1.1');
 
 const DEFAULT_SETTINGS = {
   theme: 'dark',
@@ -20,7 +20,7 @@ const DEFAULT_SETTINGS = {
   sleepEnabled: true,
   sleepTimeout: 300,
   clearCacheOnExit: false,
-    restoreSession: true,
+  restoreSession: true,
   autoplayBlocked: true,
   toolbar: { home: true, star: true, downloads: true, privateTab: true }
 };
@@ -37,6 +37,10 @@ const DNS_PROVIDERS = {
 const TRACKER_DOMAINS = [
   'google-analytics.com',
   'googletagmanager.com',
+  'googleadservices.com',
+  'googlesyndication.com',
+  'adservice.google.com',
+  'pagead2.googlesyndication.com',
   'doubleclick.net',
   'scorecardresearch.com',
   'quantserve.com',
@@ -45,10 +49,18 @@ const TRACKER_DOMAINS = [
   'krxd.net',
   'outbrain.com',
   'taboola.com',
+  'mgid.com',
+  'marketgid.com',
+  'relap.io',
+  'popads.net',
+  'propellerads.com',
+  'exoclick.com',
+  'juicyads.com',
+  'clickadu.com',
+  'adriver.ru',
+  'an.yandex.ru',
   'facebook.net',
   'connect.facebook.net',
-  'adservice.google.com',
-  'pagead2.googlesyndication.com',
   'mc.yandex.ru'
 ];
 
@@ -57,7 +69,7 @@ let settingsPath = '';
 
 function ensureSettingsPath() {
   if (!settingsPath) {
-    settingsPath = path.join(app.getPath('userData'), 'ultra-browser-settings.json');
+    settingsPath = path.join(app.getPath('userData'), 'vensus-settings.json');
   }
   return settingsPath;
 }
@@ -82,6 +94,28 @@ function saveSettings() {
   }
 }
 
+function getDohTemplate() {
+  if (settings.dns === 'custom') {
+    return typeof settings.customDns === 'string' && settings.customDns.startsWith('https://')
+      ? settings.customDns
+      : null;
+  }
+  return DNS_PROVIDERS[settings.dns] || null;
+}
+
+function applyDoh() {
+  const template = getDohTemplate();
+  try {
+    if (template) {
+      app.configureHostResolver({ secureDnsMode: 'secure', secureDnsServers: [template] });
+    } else {
+      app.configureHostResolver({ secureDnsMode: 'off', secureDnsServers: [] });
+    }
+  } catch (error) {
+    console.error('DoH error:', error);
+  }
+}
+
 loadSettings();
 
 if (settings.hardwareAcceleration === false) {
@@ -91,13 +125,6 @@ if (settings.hardwareAcceleration === false) {
 if (settings.autoplayBlocked !== false) {
   app.commandLine.appendSwitch('autoplay-policy', 'user-gesture-required');
 }
-
-const dohTemplate =
-  settings.dns === 'custom'
-    ? typeof settings.customDns === 'string' && settings.customDns.startsWith('https://')
-      ? settings.customDns
-      : null
-    : DNS_PROVIDERS[settings.dns] || null;
 
 // Любая тёмная тема браузера автоматически делает сайты тёмными
 if (settings.theme !== 'light') {
@@ -177,9 +204,26 @@ function setupSessionSecurity(targetSession) {
 
 function setupDownloads(targetSession) {
   targetSession.on('will-download', (event, item) => {
-    const filename = item.getFilename();
-    const dir = app.getPath('downloads');
+    let filename = item.getFilename();
 
+    // Если у файла нет расширения — определяем по MIME-типу
+    if (!path.extname(filename)) {
+      const mime = (item.getMimeType() || '').split(';')[0].trim();
+      const mimeExt = {
+        'image/jpeg': '.jpg',
+        'image/png': '.png',
+        'image/webp': '.webp',
+        'image/gif': '.gif',
+        'image/svg+xml': '.svg',
+        'image/avif': '.avif',
+        'application/pdf': '.pdf',
+        'text/html': '.html',
+        'text/plain': '.txt'
+      };
+      if (mimeExt[mime]) filename += mimeExt[mime];
+    }
+
+    const dir = app.getPath('downloads');
     const ext = path.extname(filename);
     const base = path.basename(filename, ext);
 
@@ -229,7 +273,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       webviewTag: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
@@ -239,8 +283,29 @@ function createWindow() {
 
   mainWindow.removeMenu();
 
+  // Боковые кнопки мыши (назад/вперёд)
+  try {
+    mainWindow.hookWindowMessage(0x020b, (wParam) => {
+      const button = wParam.readUInt16LE(2);
+      if (button === 1) sendToUi('nav', 'back');
+      if (button === 2) sendToUi('nav', 'forward');
+    });
+  } catch (error) {
+    console.error(error);
+  }
+
+  mainWindow.on('app-command', (event, command) => {
+    if (command === 'browser-backward') {
+      event.preventDefault();
+      sendToUi('nav', 'back');
+    } else if (command === 'browser-forward') {
+      event.preventDefault();
+      sendToUi('nav', 'forward');
+    }
+  });
+
   mainWindow.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && input.key === 'F12') {
+    if (!app.isPackaged && input.type === 'keyDown' && input.key === 'F12') {
       mainWindow.webContents.toggleDevTools();
     }
   });
@@ -254,6 +319,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   ensureSettingsPath();
+  applyDoh();
 
   setupSessionSecurity(session.defaultSession);
   setupSessionSecurity(session.fromPartition('private'));
@@ -272,29 +338,83 @@ app.whenReady().then(() => {
 
 app.on('web-contents-created', (event, contents) => {
   if (contents.getType() === 'webview') {
+    contents.on('context-menu', (e, params) => {
+      const menu = new Menu();
+
+      if (params.linkURL) {
+        menu.append(new MenuItem({
+          label: 'Открыть ссылку в новой вкладке',
+          click: () => sendToUi('browser:new-tab', params.linkURL)
+        }));
+        menu.append(new MenuItem({
+          label: 'Копировать адрес ссылки',
+          click: () => clipboard.writeText(params.linkURL)
+        }));
+        menu.append(new MenuItem({ type: 'separator' }));
+      }
+
+      if (params.mediaType === 'image' && params.srcURL) {
+        menu.append(new MenuItem({
+          label: 'Открыть картинку в новой вкладке',
+          click: () => sendToUi('browser:new-tab', params.srcURL)
+        }));
+        menu.append(new MenuItem({
+          label: 'Сохранить картинку',
+          click: () => contents.session.downloadURL(params.srcURL)
+        }));
+        menu.append(new MenuItem({ type: 'separator' }));
+      }
+
+      if (params.selectionText) {
+        menu.append(new MenuItem({ role: 'copy' }));
+        menu.append(new MenuItem({ type: 'separator' }));
+      }
+
+      menu.append(new MenuItem({
+        label: 'Назад',
+        enabled: contents.canGoBack(),
+        click: () => contents.goBack()
+      }));
+      menu.append(new MenuItem({
+        label: 'Вперёд',
+        enabled: contents.canGoForward(),
+        click: () => contents.goForward()
+      }));
+      menu.append(new MenuItem({ label: 'Обновить', click: () => contents.reload() }));
+      menu.append(new MenuItem({ type: 'separator' }));
+      menu.append(new MenuItem({ label: 'Печать…', click: () => contents.print() }));
+
+      menu.popup();
+    });
+
     contents.on('before-input-event', (event, input) => {
       if (input.type !== 'keyDown' || !input.control || input.alt || input.meta) return;
 
-      const map = {
-        KeyH: 'h',
-        KeyD: 'd',
-        KeyL: 'l',
-        KeyT: 't',
-        KeyF: 'find',
-        KeyP: 'print',
-        KeyR: 'reload',
-        F5: 'reload',
-        KeyEqual: 'zoomin',
-        KeyMinus: 'zoomout',
-        Digit0: 'zoomreset'
-      };
+      let action = null;
 
-      if (input.shift && input.code !== 'KeyT') return;
+      if (input.code === 'Tab') {
+        action = input.shift ? 'tabprev' : 'tabnext';
+      } else if (input.code === 'KeyT' && input.shift) {
+        action = 'restore';
+      } else if (!input.shift) {
+        const map = {
+          KeyH: 'h',
+          KeyD: 'd',
+          KeyL: 'l',
+          KeyT: 't',
+          KeyF: 'find',
+          KeyP: 'print',
+          KeyR: 'reload',
+          F5: 'reload',
+          KeyEqual: 'zoomin',
+          KeyMinus: 'zoomout',
+          Digit0: 'zoomreset'
+        };
+        action = map[input.code] || null;
+      }
 
-      const key = map[input.code];
-      if (key) {
+      if (action) {
         event.preventDefault();
-        const action = input.shift && input.code === 'KeyT' ? 'restore' : key;
         sendToUi('ui:shortcut', action);
       }
     });
@@ -370,6 +490,7 @@ ipcMain.handle('settings:set', async (event, patch) => {
   if (!allowedDns.includes(settings.dns)) {
     settings.dns = 'off';
   }
+
   if (typeof settings.customDns !== 'string') {
     settings.customDns = '';
   }
