@@ -1,4 +1,4 @@
-console.log('%cVensus: renderer v1.0 загружен', 'color:#8ab4f8;font-weight:bold;');
+console.log('%cVensus: renderer v1.1 загружен', 'color:#8ab4f8;font-weight:bold;');
 
 let settings = {
   theme: 'dark',
@@ -103,6 +103,9 @@ async function init() {
     menuSettings: $('menuSettings'),
     menuRestart: $('menuRestart'),
     webviews: $('webviews'),
+    errorOverlay: $('errorOverlay'),
+    errorUrl: $('errorUrl'),
+    errorRetry: $('errorRetry'),
     findBar: $('findBar'),
     findInput: $('findInput'),
     findCount: $('findCount'),
@@ -235,6 +238,15 @@ async function init() {
       if (key === 'zoomin') zoomActive('in');
       if (key === 'zoomout') zoomActive('out');
       if (key === 'zoomreset') zoomActive('reset');
+      if (key === 'tabnext') cycleTab(1);
+      if (key === 'tabprev') cycleTab(-1);
+    });
+  }
+
+  if (window.browser.onNav) {
+    window.browser.onNav((dir) => {
+      if (dir === 'back') goBack();
+      if (dir === 'forward') goForward();
     });
   }
 
@@ -249,6 +261,7 @@ async function init() {
           percent: 0,
           path: null
         });
+        if (downloads.length > 50) downloads.pop();
         renderDownloads();
         showToast(`Загрузка: ${ev.filename}`);
       }
@@ -312,6 +325,14 @@ function bindEvents() {
     closeDownloads();
   });
 
+  on(elements.errorRetry, 'click', () => {
+    hideError();
+    const s = getActive();
+    if (s && s.view) {
+      try { s.view.reload(); } catch { /* ignore */ }
+    }
+  });
+
   on(elements.url, 'keydown', (event) => {
     if (event.key === 'Enter') {
       navigate(elements.url.value);
@@ -373,6 +394,12 @@ function bindEvents() {
     if (event.key === 'F5' || (event.ctrlKey && event.code === 'KeyR')) {
       event.preventDefault();
       reloadPage();
+      return;
+    }
+
+    if (event.ctrlKey && event.code === 'Tab') {
+      event.preventDefault();
+      cycleTab(event.shiftKey ? -1 : 1);
       return;
     }
 
@@ -691,6 +718,28 @@ function printActive() {
   }
 }
 
+/* ---------- Страница ошибки и переключение вкладок ---------- */
+
+function showError(state, failedUrl) {
+  if (state.id !== activeTabId) return;
+  if (elements.errorUrl) elements.errorUrl.textContent = failedUrl || '';
+  if (elements.errorOverlay) elements.errorOverlay.classList.remove('hidden');
+}
+
+function hideError() {
+  if (elements.errorOverlay) elements.errorOverlay.classList.add('hidden');
+}
+
+function cycleTab(dir) {
+  if (!elements.tabs) return;
+  const ids = [...elements.tabs.children].map((el) => Number(el.dataset.id));
+  if (ids.length < 2) return;
+  let idx = ids.indexOf(activeTabId);
+  if (idx === -1) idx = 0;
+  idx = (idx + dir + ids.length) % ids.length;
+  activateTab(ids[idx]);
+}
+
 /* ---------- Сон вкладок ---------- */
 
 function clearSleepTimer(state) {
@@ -897,6 +946,7 @@ function attachView(state, url) {
   }
 
   view.addEventListener('did-navigate', (event) => updateTabState(state, event.url));
+  view.addEventListener('did-navigate', () => hideError());
   view.addEventListener('did-navigate-in-page', (event) => updateTabState(state, event.url));
   view.addEventListener('page-title-updated', (event) => {
     if (event.title) {
@@ -918,11 +968,14 @@ function attachView(state, url) {
     }
   });
   view.addEventListener('did-fail-load', (event) => {
-    if (event.errorCode !== -3) {
-      state.titleElement.textContent = 'Не удалось загрузить';
-    }
+    if (event.errorCode === -3) return;
+    state.titleElement.textContent = 'Не удалось загрузить';
+    showError(state, state.url || url);
   });
-  view.addEventListener('dom-ready', () => updateNavButtons());
+  view.addEventListener('dom-ready', () => {
+    hideError();
+    updateNavButtons();
+  });
 }
 
 function closeTab(id) {
@@ -990,6 +1043,8 @@ function activateTab(id) {
   const state = tabs.get(id);
   if (!state) return;
 
+  hideError();
+
   if (state.sleeping && state.url) {
     wakeTab(state);
     showToast('Вкладка восстановлена из сна');
@@ -1015,6 +1070,8 @@ function navigate(input) {
   if (!state) return;
 
   const url = normalizeInput(input);
+
+  hideError();
 
   if (!state.view) {
     attachView(state, url);
@@ -1088,6 +1145,7 @@ function goHome() {
   state.element.classList.remove('sleeping');
   state.titleElement.textContent = 'Новая вкладка';
 
+  hideError();
   if (elements.newtab) elements.newtab.classList.remove('hidden');
   if (elements.url) elements.url.value = '';
   updateNavButtons();
