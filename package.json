@@ -1,7 +1,7 @@
 {
   "name": "vensus",
   "productName": "Vensus",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Vensus — быстрый и приватный браузер на Chromium",
   "main": "main.js",
   "scripts": {
@@ -15,11 +15,17 @@
   "build": {
     "appId": "com.vensus.browser",
     "productName": "Vensus",
-    "files": [
-      "**/*"
-    ],
+    "files": ["**/*"],
     "win": {
       "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "mac": {
+      "target": ["dmg"],
+      "icon": "assets/icon.png"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
       "icon": "assets/icon.png"
     },
     "directories": {
