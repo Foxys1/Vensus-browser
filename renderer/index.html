@@ -81,13 +81,15 @@
     </div>
 
     <div id="webviews">
-      <div id="findBar" class="hidden">
-        <input id="findInput" type="text" placeholder="Найти на странице" autocomplete="off" spellcheck="false" />
-        <span id="findCount"></span>
-        <button id="findPrev" class="icon-button" title="Предыдущее">↑</button>
-        <button id="findNext" class="icon-button" title="Следующее">↓</button>
-        <button id="findClose" class="icon-button" title="Закрыть">×</button>
+      <div id="errorOverlay" class="hidden">
+        <div class="error-box">
+          <div class="error-emoji">😵</div>
+          <h2>Не удалось открыть страницу</h2>
+          <p id="errorUrl"></p>
+          <button id="errorRetry">Повторить</button>
+        </div>
       </div>
+
       <div id="newtab">
         <div class="newtab-content">
           <div class="newtab-logo">Vensus</div>
@@ -105,6 +107,14 @@
             Ваша личная стартовая страница. Поиск использует систему из настроек.
           </p>
         </div>
+      </div>
+
+      <div id="findBar" class="hidden">
+        <input id="findInput" type="text" placeholder="Найти на странице" autocomplete="off" spellcheck="false" />
+        <span id="findCount"></span>
+        <button id="findPrev" class="icon-button" title="Предыдущее">↑</button>
+        <button id="findNext" class="icon-button" title="Следующее">↓</button>
+        <button id="findClose" class="icon-button" title="Закрыть">×</button>
       </div>
     </div>
   </div>
@@ -166,7 +176,7 @@
             <h3>Приватность и безопасность</h3>
             <label class="checkbox"><input id="saveHistory" type="checkbox" /> Сохранять историю</label>
             <label class="checkbox"><input id="doNotTrack" type="checkbox" /> Отправлять Do Not Track</label>
-            <label class="checkbox"><input id="blockTrackers" type="checkbox" /> Блокировать трекеры</label>
+            <label class="checkbox"><input id="blockTrackers" type="checkbox" /> Блокировать трекеры и рекламу</label>
             <label class="checkbox"><input id="blockThirdPartyCookies" type="checkbox" /> Блокировать сторонние cookie</label>
             <label>
               DNS-over-HTTPS
@@ -224,7 +234,7 @@
             <label class="checkbox"><input id="hardwareAcceleration" type="checkbox" /> Аппаратное ускорение (перезапуск)</label>
             <label class="checkbox"><input id="autoplayBlocked" type="checkbox" /> Блокировать автовоспроизведение медиа (перезапуск)</label>
             <label class="checkbox"><input id="clearCacheOnExit" type="checkbox" /> Очищать кэш при выходе из браузера</label>
-                        <label class="checkbox"><input id="restoreSession" type="checkbox" /> Восстанавливать вкладки после перезапуска</label>
+            <label class="checkbox"><input id="restoreSession" type="checkbox" /> Восстанавливать вкладки после перезапуска</label>
             <button id="clearMemory">Очистить память / кэш сейчас</button>
           </section>
         </div>
