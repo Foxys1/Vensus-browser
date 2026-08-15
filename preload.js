@@ -22,6 +22,11 @@ contextBridge.exposeInMainWorld('browser', {
     ipcRenderer.on('history:clear', () => callback());
   },
 
+  onNav: (callback) => {
+    ipcRenderer.on('nav', (event, direction) => callback(direction));
+  },
+
+
   onShortcut: (callback) => {
     ipcRenderer.on('ui:shortcut', (event, key) => callback(key));
   },
